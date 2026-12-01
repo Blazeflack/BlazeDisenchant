@@ -6,6 +6,7 @@ BlazeDisenchant adds disenchant estimates to item tooltips in **World of Warcraf
 - With [**Goldwright**](https://www.curseforge.com/wow/addons/goldwright), see material value ranges and an estimated average value weighted by the outcome chances.
 - Without Goldwright, materials, quantities and chances remain visible. No configuration is needed.
 - Choose **Show material details** in Options → AddOns → BlazeDisenchant (or `/bde`): **Always** (default), **Never**, or **While holding Shift**. Without details, the tooltip lists only the materials and the estimated average value.
+- Choose **Price display** on the same settings page: **Coin icons** (default) or **Text** (`g`, `s`, `c`). Coin icons automatically switch to text while the game's colorblind mode is enabled.
 
 Results are estimates. Special Forever estimates are marked **Unverified**. Average values use quantity-range midpoints and exclude auction fees.
 
