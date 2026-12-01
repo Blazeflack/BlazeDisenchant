@@ -3,6 +3,7 @@ local addonName, ns = ...
 local defaults = {
     -- Quantity × chance and value range for each material.
     detailsMode = "ALWAYS",
+    moneyFormat = "ICONS",
 }
 
 local MODES = {ALWAYS = true, NEVER = true, SHIFT = true}
@@ -40,6 +41,11 @@ local function registerSettings()
         .. "Without details, the tooltip lists materials and the estimated average value only.",
         {{"ALWAYS", "Always"}, {"NEVER", "Never"}, {"SHIFT", "While holding Shift"}})
 
+    dropdown("moneyFormat", "Price display",
+        "Choose coin icons or text (g, s and c). "
+        .. "Coin icons also use text while the game's colorblind mode is enabled.",
+        {{"ICONS", "Coin icons"}, {"TEXT", "Text"}})
+
     Settings.RegisterAddOnCategory(category)
     ns.settingsCategory = category
 end
@@ -62,6 +68,9 @@ frame:SetScript("OnEvent", function(self, _, name)
     BlazeDisenchantDB.showDetails = nil
     BlazeDisenchantDB.detailsKey = nil
     BlazeDisenchantDB.shiftForDetails = nil
+    if BlazeDisenchantDB.moneyFormat ~= "ICONS" and BlazeDisenchantDB.moneyFormat ~= "TEXT" then
+        BlazeDisenchantDB.moneyFormat = defaults.moneyFormat
+    end
     for key, value in pairs(defaults) do
         if BlazeDisenchantDB[key] == nil then BlazeDisenchantDB[key] = value end
     end

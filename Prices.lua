@@ -39,8 +39,8 @@ end
 
 function ns.Money(value)
     value = math.floor(value + 0.5)
-    -- Coin icons like the default UI (letters in colorblind mode).
-    if GetMoneyString then
+    -- Blizzard's formatter respects colorblind mode; Text always uses letters below.
+    if (not ns.db or ns.db.moneyFormat ~= "TEXT") and GetMoneyString then
         local ok, text = pcall(GetMoneyString, value, true)
         if ok and type(text) == "string" and text ~= "" then return text end
     end
