@@ -52,7 +52,7 @@ local function registerSettings()
 
     if ns.SetDisenchantReportingEnabled then
         local report = proxy("reportDisenchant", Settings.VarType.Boolean,
-            "Report disenchant value in chat", ns.SetDisenchantReportingEnabled)
+            "Disenchant chat report", ns.SetDisenchantReportingEnabled)
         Settings.CreateCheckbox(category, report,
             "Print the materials you receive from Disenchant and their value when Goldwright prices are available.")
     end
