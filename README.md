@@ -13,4 +13,8 @@ Results are estimates. Special Forever estimates are marked **Unverified**. Aver
 
 ![BlazeDisenchant tooltip showing possible materials, chances and Goldwright values](images/tooltip.png)
 
+![BlazeDisenchant settings showing material details, price display, and the chat report option](images/options.png)
+
+![Disenchant chat report showing Lesser Magic Essence, its total market value, and the estimated average](images/chat-report.png)
+
 Disenchant tables adapted from [Disenchantry](https://www.curseforge.com/wow/addons/disenchantry), licensed under the MIT License. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for attribution.

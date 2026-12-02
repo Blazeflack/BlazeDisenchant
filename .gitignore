@@ -13,6 +13,8 @@
 !/images/
 /images/*
 !/images/tooltip.png
+!/images/options.png
+!/images/chat-report.png
 !/.gitignore
 !/.pkgmeta
 !/.github/
