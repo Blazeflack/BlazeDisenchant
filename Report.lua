@@ -166,7 +166,7 @@ local function printReport(loot)
     local text = "   |cff8fc7ffTotal|r  " .. ns.Money(total)
     local average, unverified = estimate(loot.sourceLink)
     if average then
-        text = text .. "  (estimated avg. " .. ns.Money(average)
+        text = text .. "  (est. avg. " .. ns.Money(average)
         if unverified then text = text .. ", Unverified" end
         text = text .. ")"
     end
