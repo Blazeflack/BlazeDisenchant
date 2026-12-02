@@ -4,6 +4,7 @@ local defaults = {
     -- Quantity × chance and value range for each material.
     detailsMode = "ALWAYS",
     moneyFormat = "ICONS",
+    reportDisenchant = false,
 }
 
 local MODES = {ALWAYS = true, NEVER = true, SHIFT = true}
@@ -20,11 +21,14 @@ local function registerSettings()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting) then return end
     local category = Settings.RegisterVerticalLayoutCategory("BlazeDisenchant")
 
-    local function proxy(key, varType, name)
+    local function proxy(key, varType, name, onChange)
         return Settings.RegisterProxySetting(category, "BlazeDisenchant_" .. key,
             varType, name, defaults[key],
             function() return ns.db[key] end,
-            function(value) ns.db[key] = value end)
+            function(value)
+                ns.db[key] = value
+                if onChange then onChange(value == true) end
+            end)
     end
 
     local function dropdown(key, name, tooltip, choices)
@@ -45,6 +49,13 @@ local function registerSettings()
         "Choose coin icons or text (g, s and c). "
         .. "Coin icons also use text while the game's colorblind mode is enabled.",
         {{"ICONS", "Coin icons"}, {"TEXT", "Text"}})
+
+    if ns.SetDisenchantReportingEnabled then
+        local report = proxy("reportDisenchant", Settings.VarType.Boolean,
+            "Disenchant chat report", ns.SetDisenchantReportingEnabled)
+        Settings.CreateCheckbox(category, report,
+            "Print the materials you receive from Disenchant and their value when Goldwright prices are available.")
+    end
 
     Settings.RegisterAddOnCategory(category)
     ns.settingsCategory = category
@@ -75,6 +86,9 @@ frame:SetScript("OnEvent", function(self, _, name)
         if BlazeDisenchantDB[key] == nil then BlazeDisenchantDB[key] = value end
     end
     ns.db = BlazeDisenchantDB
+    if ns.SetDisenchantReportingEnabled then
+        ns.SetDisenchantReportingEnabled(ns.db.reportDisenchant == true)
+    end
     registerSettings()
 end)
 
