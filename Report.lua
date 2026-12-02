@@ -2,95 +2,230 @@ local _, ns = ...
 local version = GetBuildInfo()
 if ns.IsSecret(version) or type(version) ~= "string" or not version:match("^1%.60%.") then return end
 
--- After a successful Disenchant, read the loot window and print the
--- materials and their Goldwright value to the chat frame.
-
 local DISENCHANT = 13262
-local LOOT_WAIT = 5       -- seconds from cast success to the loot window
-local TARGET_WAIT = 10    -- seconds from clicking the item to cast success
+local itemSlotType = (Enum.LootSlotType and Enum.LootSlotType.Item) or 1
+local cast, session
 
-local pending, lastUse
-
-local function isDisenchant(spellID)
-    if ns.IsSecret(spellID) then return false end
-    if spellID == DISENCHANT then return true end
-    -- Fallback in case Forever uses its own spell ID for Disenchant.
-    local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(DISENCHANT)
-    local cast = spellID and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)
-    return name ~= nil and cast == name and not ns.IsSecret(cast)
+local function isString(value)
+    return not ns.IsSecret(value) and type(value) == "string" and value ~= ""
 end
 
--- The disenchanted item is the bag item clicked while Disenchant was
--- targeting; it is gone by the time the loot window opens.
-if C_Container and C_Container.UseContainerItem then
-    hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
-        if ns.IsSecret(bag) or ns.IsSecret(slot) then return end
-        local link = C_Container.GetContainerItemLink(bag, slot)
-        if link and not ns.IsSecret(link) then lastUse = {link = link, time = GetTime()} end
+local function isQuantity(value)
+    return not ns.IsSecret(value) and type(value) == "number"
+        and value > 0 and value < math.huge and value % 1 == 0
+end
+
+local function itemID(link)
+    return isString(link) and tonumber(link:match("|Hitem:(%d+)")) or nil
+end
+
+local function onSpellcast(event, unit, arg2, arg3, arg4)
+    if not isString(unit) or unit ~= "player" then return end
+    local castGUID, spellID = arg2, arg3
+    if event == "UNIT_SPELLCAST_SENT" then castGUID, spellID = arg3, arg4 end
+    if ns.IsSecret(spellID) or spellID ~= DISENCHANT or not isString(castGUID) then return end
+
+    if event == "UNIT_SPELLCAST_SENT" then
+        cast, session = { guid = castGUID, locked = {} }, nil
+    elseif cast and cast.guid == castGUID then
+        if event == "UNIT_SPELLCAST_SUCCEEDED" then
+            cast.succeeded = true
+        else
+            -- Interrupted and failed events can be repeated for the same cast.
+            cast = nil
+        end
+    end
+end
+
+local function rememberLockedItem(bag, slot)
+    if not cast or ns.IsSecret(bag) or type(bag) ~= "number" or not isQuantity(slot) then return end
+    local link = C_Container.GetContainerItemLink(bag, slot)
+    if not itemID(link) then return end
+    local guid = C_Item.GetItemGUID(ItemLocation:CreateFromBagAndSlot(bag, slot))
+    if isString(guid) then cast.locked[guid] = link end
+end
+
+local function lootSource(quantity, ...)
+    if select("#", ...) > 2 then return nil, "unrelated" end
+    local guid, count = ...
+    if not isString(guid) or not isQuantity(count) then return nil, "unavailable" end
+    if count ~= quantity or not cast.locked[guid] then return nil, "unrelated" end
+    return guid
+end
+
+local function readLoot()
+    local slots = GetNumLootItems()
+    if not isQuantity(slots) then return nil, "unavailable" end
+
+    local loot = { materials = {}, order = {}, remaining = 0, seenLines = {} }
+    local sourceGUID
+    for slot = 1, slots do
+        local slotType = GetLootSlotType(slot)
+        if ns.IsSecret(slotType) or slotType == nil then return nil, "unavailable" end
+        if slotType ~= itemSlotType then return nil, "unrelated" end
+
+        local link = GetLootSlotLink(slot)
+        local id = itemID(link)
+        local _, _, quantity = GetLootSlotInfo(slot)
+        if not id or not isQuantity(quantity) then return nil, "unavailable" end
+
+        local guid, reason = lootSource(quantity, GetLootSourceInfo(slot))
+        if not guid then return nil, reason end
+        if sourceGUID and guid ~= sourceGUID then return nil, "unrelated" end
+        sourceGUID = guid
+
+        local material = loot.materials[id]
+        if not material then
+            material = { id = id, link = link, expected = 0, received = 0 }
+            loot.materials[id] = material
+            loot.order[#loot.order + 1] = material
+        end
+        material.expected = material.expected + quantity
+        loot.remaining = loot.remaining + quantity
+    end
+    loot.sourceLink = cast.locked[sourceGUID]
+    return loot
+end
+
+local function onLootWindow()
+    -- Duplicated LOOT_READY calls while open must not reset received counts.
+    -- A new loot window ends the grace period for a closed window.
+    if session and session.closed then session = nil end
+    if session or not cast or not cast.succeeded then return end
+    local loot, reason = readLoot()
+    if reason == "unavailable" then return end
+    cast, session = nil, loot
+end
+
+local function normalize(text)
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[%w_]+:", ""):gsub("|r", "")
+    return (text:gsub("|Hitem:(%d+)[^|]*|h.-|h", "<item:%1>"))
+end
+
+local function matchesMessage(text, template, token, quantity)
+    if not isString(template) then return false end
+    -- Some locales number their placeholders and put the count before
+    -- the link. The placeholder type identifies each value in either order.
+    template = template:gsub("%%%d+%$([sd])", "%%%1")
+    local formatted = template:gsub("%%([sd%%])", function(kind)
+        if kind == "s" then return token end
+        if kind == "d" then return tostring(quantity) end
+        return "%"
     end)
+    return text == normalize(formatted)
+end
+
+local function receivedQuantity(message, id)
+    local text = normalize(message)
+    local token = "<item:" .. id .. ">"
+    if matchesMessage(text, LOOT_ITEM_SELF, token, 1) then return 1 end
+
+    -- Extract candidate counts outside hyperlinks, then require a full
+    -- match with the client's localized receipt format.
+    local withoutItem = text:gsub("<item:%d+>", "")
+    for digits in withoutItem:gmatch("%d+") do
+        local count = tonumber(digits)
+        if isQuantity(count) and matchesMessage(text, LOOT_ITEM_SELF_MULTIPLE, token, count) then
+            return count
+        end
+    end
 end
 
 local function estimate(link)
-    local id = tonumber(link:match("item:(%d+)"))
-    if not id then return nil end
     local _, _, quality, level, _, _, _, _, _, _, _, classID = C_Item.GetItemInfo(link)
-    if ns.IsSecret(quality) or ns.IsSecret(level) or ns.IsSecret(classID) then return nil end
-    if not quality or not level or not classID then return nil end
-    local results = ns.Results(id, quality, level, classID)
-    if not results then return nil end
+    if ns.IsSecret(quality) or ns.IsSecret(level) or ns.IsSecret(classID)
+        or type(quality) ~= "number" or type(level) ~= "number"
+        or type(classID) ~= "number" then return end
+
+    local results, unverified = ns.Results(itemID(link), quality, level, classID)
+    if not results then return end
     local _, average = ns.Values(results)
-    return average
+    return average, unverified
 end
 
-local function report(source)
-    local itemType = (Enum.LootSlotType and Enum.LootSlotType.Item) or 1
-    local parts, total, missing = {}, 0, false
-    for i = 1, GetNumLootItems() do
-        local slotType = GetLootSlotType(i)
-        local link = GetLootSlotLink(i)
-        if not ns.IsSecret(slotType) and slotType == itemType and link and not ns.IsSecret(link) then
-            local _, _, quantity = GetLootSlotInfo(i)
-            if ns.IsSecret(quantity) or type(quantity) ~= "number" or quantity < 1 then quantity = 1 end
-            local id = tonumber(link:match("item:(%d+)"))
-            local price = id and ns.Price(id)
-            local text = "   " .. quantity .. "x " .. link
-            if price then
-                total = total + quantity * price
-                text = text .. "  " .. ns.Money(quantity * price)
-            else
-                missing = true
-            end
-            parts[#parts + 1] = text
-        end
-    end
-    if #parts == 0 then return end
-
+local function printReport(loot)
     local chat = DEFAULT_CHAT_FRAME
-    chat:AddMessage("|cff8fc7ffBlazeDisenchant|r: " .. (source or "Disenchant"))
-    for _, text in ipairs(parts) do chat:AddMessage(text) end
-    if total > 0 then
-        local line = "   |cff8fc7ffTotal|r  " .. ns.Money(total) .. (missing and " (some unpriced)" or "")
-        local average = source and estimate(source)
-        if average then line = line .. "  |cff8fc7ff(est. " .. ns.Money(average) .. ")|r" end
-        chat:AddMessage(line)
+    chat:AddMessage("|cff8fc7ffBlazeDisenchant|r: " .. loot.sourceLink)
+
+    local total, complete = 0, true
+    for _, material in ipairs(loot.order) do
+        local text = "   " .. material.received .. " × " .. material.link
+        local price = ns.Price(material.id)
+        if price then
+            local value = material.received * price
+            total = total + value
+            text = text .. "  " .. ns.Money(value)
+        else
+            complete = false
+            text = text .. "  (price unavailable)"
+        end
+        chat:AddMessage(text)
+    end
+
+    if not complete then return end
+    local text = "   |cff8fc7ffTotal|r  " .. ns.Money(total)
+    local average, unverified = estimate(loot.sourceLink)
+    if average then
+        text = text .. "  (estimated avg. " .. ns.Money(average)
+        if unverified then text = text .. ", Unverified" end
+        text = text .. ")"
+    end
+    chat:AddMessage(text)
+end
+
+local function onLootMessage(message, lineID, guid)
+    if not session or not isString(guid) or not isQuantity(lineID) or session.seenLines[lineID] then return end
+    local playerGUID = UnitGUID("player")
+    if not isString(playerGUID) or guid ~= playerGUID then return end
+
+    local id = itemID(message)
+    local material = id and session.materials[id]
+    if not material then return end
+    local quantity = receivedQuantity(message, id)
+    if not quantity or quantity > material.expected - material.received then return end
+
+    session.seenLines[lineID] = true
+    material.received = material.received + quantity
+    session.remaining = session.remaining - quantity
+    if session.remaining == 0 then
+        local completed = session
+        session = nil
+        printReport(completed)
     end
 end
 
 local frame = CreateFrame("Frame")
-frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-frame:RegisterEvent("LOOT_READY")
 frame:SetScript("OnEvent", function(_, event, ...)
-    if event == "UNIT_SPELLCAST_SUCCEEDED" then
-        local _, _, spellID = ...
-        if not ns.db.reportDisenchant or not isDisenchant(spellID) then return end
-        local now = GetTime()
-        local source = lastUse and now - lastUse.time <= TARGET_WAIT and lastUse.link or nil
-        lastUse = nil
-        pending = {time = now, source = source}
-    elseif event == "LOOT_READY" then
-        -- LOOT_READY comes before auto-loot empties the window.
-        local p = pending
-        pending = nil
-        if p and GetTime() - p.time <= LOOT_WAIT then report(p.source) end
+    if event == "ITEM_LOCKED" then
+        rememberLockedItem(...)
+    elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
+        onLootWindow()
+    elseif event == "LOOT_CLOSED" then
+        -- Forever can deliver the receipt after one or more LOOT_CLOSED events.
+        if session then session.closed = true end
+        cast = nil
+    elseif event == "CHAT_MSG_LOOT" then
+        local message = ...
+        local lineID, guid = select(11, ...)
+        onLootMessage(message, lineID, guid)
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        cast, session = nil, nil
+    else
+        onSpellcast(event, ...)
     end
 end)
+
+local events = {
+    "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED",
+    "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET",
+    "ITEM_LOCKED", "LOOT_READY", "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT",
+    "PLAYER_ENTERING_WORLD",
+}
+
+function ns.SetDisenchantReportingEnabled(enabled)
+    frame:UnregisterAllEvents()
+    cast, session = nil, nil
+    if enabled then
+        for _, event in ipairs(events) do frame:RegisterEvent(event) end
+    end
+end

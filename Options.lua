@@ -2,41 +2,33 @@ local addonName, ns = ...
 
 local defaults = {
     -- Quantity × chance and value range for each material.
-    showDetails = true,
-    -- With details off, holding this key shows them anyway: SHIFT, CTRL, ALT or NONE.
-    detailsKey = "SHIFT",
-    -- After each Disenchant, print the materials and their value to chat.
-    reportDisenchant = true,
+    detailsMode = "ALWAYS",
+    moneyFormat = "ICONS",
+    reportDisenchant = false,
 }
 
-local KEY_DOWN = {
-    SHIFT = IsShiftKeyDown,
-    CTRL = IsControlKeyDown,
-    ALT = IsAltKeyDown,
-}
+local MODES = {ALWAYS = true, NEVER = true, SHIFT = true}
 
 -- Defaults until SavedVariables load.
 ns.db = CopyTable(defaults)
 
 function ns.ShowDetails()
-    if ns.db.showDetails then return true end
-    local isDown = KEY_DOWN[ns.db.detailsKey]
-    return isDown and isDown() or false
+    return ns.db.detailsMode == "ALWAYS"
+        or (ns.db.detailsMode == "SHIFT" and IsShiftKeyDown()) or false
 end
 
 local function registerSettings()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting) then return end
     local category = Settings.RegisterVerticalLayoutCategory("BlazeDisenchant")
 
-    local function proxy(key, varType, name)
+    local function proxy(key, varType, name, onChange)
         return Settings.RegisterProxySetting(category, "BlazeDisenchant_" .. key,
             varType, name, defaults[key],
             function() return ns.db[key] end,
-            function(value) ns.db[key] = value end)
-    end
-
-    local function checkbox(key, name, tooltip)
-        return Settings.CreateCheckbox(category, proxy(key, Settings.VarType.Boolean, name), tooltip)
+            function(value)
+                ns.db[key] = value
+                if onChange then onChange(value == true) end
+            end)
     end
 
     local function dropdown(key, name, tooltip, choices)
@@ -48,16 +40,22 @@ local function registerSettings()
         return Settings.CreateDropdown(category, proxy(key, Settings.VarType.String, name), options, tooltip)
     end
 
-    local details = checkbox("showDetails", "Show material details",
-        "Show quantities, chances and value ranges for each material. "
-        .. "When off, the tooltip lists the materials and the Estimated avg. value only.")
-    local key = dropdown("detailsKey", "Details key",
-        "While material details are off, hold this key over an item to show them.",
-        {{"SHIFT", "Shift"}, {"CTRL", "Ctrl"}, {"ALT", "Alt"}, {"NONE", "None"}})
-    key:SetParentInitializer(details, function() return not ns.db.showDetails end)
-    checkbox("reportDisenchant", "Report disenchant value in chat",
-        "After each Disenchant, print the materials you received and their total value "
-        .. "(with Goldwright prices) to your chat window, next to the tooltip estimate.")
+    dropdown("detailsMode", "Show material details",
+        "Choose when to show quantities, chances and value ranges. "
+        .. "Without details, the tooltip lists materials and the estimated average value only.",
+        {{"ALWAYS", "Always"}, {"NEVER", "Never"}, {"SHIFT", "While holding Shift"}})
+
+    dropdown("moneyFormat", "Price display",
+        "Choose coin icons or text (g, s and c). "
+        .. "Coin icons also use text while the game's colorblind mode is enabled.",
+        {{"ICONS", "Coin icons"}, {"TEXT", "Text"}})
+
+    if ns.SetDisenchantReportingEnabled then
+        local report = proxy("reportDisenchant", Settings.VarType.Boolean,
+            "Report disenchant value in chat", ns.SetDisenchantReportingEnabled)
+        Settings.CreateCheckbox(category, report,
+            "Print the materials you receive from Disenchant and their value when Goldwright prices are available.")
+    end
 
     Settings.RegisterAddOnCategory(category)
     ns.settingsCategory = category
@@ -69,18 +67,28 @@ frame:SetScript("OnEvent", function(self, _, name)
     if name ~= addonName then return end
     self:UnregisterEvent("ADDON_LOADED")
     if type(BlazeDisenchantDB) ~= "table" then BlazeDisenchantDB = {} end
-    -- Pre-release builds saved a Shift on/off box instead of a key.
-    if BlazeDisenchantDB.shiftForDetails == false and BlazeDisenchantDB.detailsKey == nil then
-        BlazeDisenchantDB.detailsKey = "NONE"
+    -- Preserve pre-release preferences; former Ctrl/Alt overrides now use Shift.
+    if BlazeDisenchantDB.detailsMode == nil and BlazeDisenchantDB.showDetails == false then
+        local never = BlazeDisenchantDB.detailsKey == "NONE"
+            or (BlazeDisenchantDB.detailsKey == nil and BlazeDisenchantDB.shiftForDetails == false)
+        BlazeDisenchantDB.detailsMode = never and "NEVER" or "SHIFT"
     end
+    if not MODES[BlazeDisenchantDB.detailsMode] then
+        BlazeDisenchantDB.detailsMode = defaults.detailsMode
+    end
+    BlazeDisenchantDB.showDetails = nil
+    BlazeDisenchantDB.detailsKey = nil
     BlazeDisenchantDB.shiftForDetails = nil
-    if not KEY_DOWN[BlazeDisenchantDB.detailsKey] and BlazeDisenchantDB.detailsKey ~= "NONE" then
-        BlazeDisenchantDB.detailsKey = nil
+    if BlazeDisenchantDB.moneyFormat ~= "ICONS" and BlazeDisenchantDB.moneyFormat ~= "TEXT" then
+        BlazeDisenchantDB.moneyFormat = defaults.moneyFormat
     end
     for key, value in pairs(defaults) do
         if BlazeDisenchantDB[key] == nil then BlazeDisenchantDB[key] = value end
     end
     ns.db = BlazeDisenchantDB
+    if ns.SetDisenchantReportingEnabled then
+        ns.SetDisenchantReportingEnabled(ns.db.reportDisenchant == true)
+    end
     registerSettings()
 end)
 
