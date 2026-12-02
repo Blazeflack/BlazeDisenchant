@@ -1,3 +1,10 @@
+## 0.2.0 - 2026-12-02
+
+- Added an addon settings page, accessible with `/bde`.
+- Added a simpler tooltip view. Show material quantities, chances, and value ranges always, never, or while holding Shift. Details are shown by default.
+- Added a choice between coin icons and text for prices. Coin icons are the default and switch to text when the game's colorblind mode is enabled.
+- Added an optional disenchant chat report, off by default. It shows the materials you received and, when Goldwright prices are available, their market value alongside the estimated average value.
+
 ## 0.1.0 - 2026-11-22
 
 - Initial draft for World of Warcraft: Forever.
