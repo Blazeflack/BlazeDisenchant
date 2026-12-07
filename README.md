@@ -2,14 +2,19 @@
 
 BlazeDisenchant adds disenchant estimates to item tooltips in **World of Warcraft: Forever**.
 
-- See possible materials, quantity ranges and approximate chances.
-- With [**Goldwright**](https://www.curseforge.com/wow/addons/goldwright), see material value ranges and an estimated average value weighted by the outcome chances.
-- Without Goldwright, materials, quantities and chances remain visible. No configuration is needed.
-- Choose **Show material details** in Options → AddOns → BlazeDisenchant (or `/bde`): **Always** (default), **Never**, or **While holding Shift**. Without details, the tooltip lists only the materials and the estimated average value.
+## How it differs from Goldwright
+
+- **Material breakdown.** BlazeDisenchant gives each possible material its own row with an icon and a name colored by item quality. The detailed view also shows quantity ranges, drop chances, and value ranges when prices are available. Goldwright shows the material names together in a single line when you hold Shift.
+- **Current market value.** BlazeDisenchant uses Goldwright’s current auction-house market values for the materials and weights the total by drop chance. Goldwright’s own disenchant estimate prefers **Normal, last 7 days** when available, so the two totals can differ even when they predict the same drops. [Goldwright on CurseForge](https://www.curseforge.com/wow/addons/goldwright)
+- **Works without Goldwright.** The material breakdown is still available. Goldwright supplies the prices.
+
+## Options
+
+- Choose **Show material details** in Options → AddOns → BlazeDisenchant (or `/bde`). Select **Always** (default), **Never**, or **While holding Shift**. The simpler view keeps the material rows and shows the estimated average value when available.
 - Choose **Price display** on the same settings page: **Coin icons** (default) or **Text** (`g`, `s`, `c`). Coin icons automatically switch to text while the game's colorblind mode is enabled.
 - Turn on **Disenchant chat report** to see the materials you receive and their Goldwright value when prices are available. This is off by default.
 
-Results are estimates. Special Forever estimates are marked **Unverified**. Average values use quantity-range midpoints and exclude auction fees.
+Results are estimates. Special Forever estimates are marked **Unverified drops**. Average values use quantity-range midpoints and exclude auction fees.
 
 ![BlazeDisenchant tooltip showing possible materials, chances and Goldwright values](images/tooltip.png)
 
