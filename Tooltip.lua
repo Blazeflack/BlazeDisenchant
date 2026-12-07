@@ -120,13 +120,10 @@ local function enhance(tooltip, data, explicitRef)
     tooltip.blazeDisenchantAdded = true
     tooltip:AddLine(" ")
     tooltip.blazeDisenchantDetails = ns.ShowDetails()
-    local title = "|cff8fc7ffDisenchant|r · "
-    if tooltip.blazeDisenchantDetails then
-        title = title .. (unverified and "|cffffbf69Unverified|r" or "|cff8fc7ffApproximate|r")
-    else
-        title = title .. "|cff8fc7ffSimple|r" .. (unverified and " · |cffffbf69Unverified|r" or "")
+    tooltip:AddLine("|cff8fc7ffBlazeDisenchant|r · Current market value")
+    if unverified then
+        tooltip:AddLine("|cffffbf69Unverified drops|r")
     end
-    tooltip:AddLine(title)
     if not tooltip.blazeDisenchantDetails then
         for i in ipairs(results) do
             tooltip:AddLine(labels[i], 0.85, 0.85, 0.85)
