@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.1 - 2026-12-07
 
 - Both tooltip views now show **BlazeDisenchant · Current market value** to make the price basis clear. BlazeDisenchant still values materials at their current auction-house market value, while Goldwright's own disenchant estimate prefers its **Normal, last 7 days** price when available. This can produce different totals even when both addons predict the same drops. **Unverified drops** now appears on a separate line when the loot estimate is uncertain.
 
