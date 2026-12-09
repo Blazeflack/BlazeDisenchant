@@ -1,3 +1,8 @@
+## 0.3.0 - 2026-12-09
+
+- Added an estimated chance that the disenchant materials' market value exceeds the item's vendor price. This appears when the vendor price and all material prices are available.
+- Added a **Most likely** line that shows the chance and value range of the most likely material outcome.
+
 ## 0.2.1 - 2026-12-07
 
 - Both tooltip views now show **BlazeDisenchant · Current market value** to make the price basis clear. BlazeDisenchant still values materials at their current auction-house market value, while Goldwright's own disenchant estimate prefers its **Normal, last 7 days** price when available. This can produce different totals even when both addons predict the same drops. **Unverified drops** now appears on a separate line when the loot estimate is uncertain.
