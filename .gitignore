@@ -12,7 +12,8 @@
 !/README.md
 !/images/
 /images/*
-!/images/tooltip.png
+!/images/tooltip-simple.png
+!/images/tooltip-detailed.png
 !/images/options.png
 !/images/chat-report.png
 !/.gitignore

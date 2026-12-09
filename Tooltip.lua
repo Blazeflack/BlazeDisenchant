@@ -79,6 +79,35 @@ local function material(id)
     return "|T" .. (icon or 134400) .. ":14:14:0:0|t " .. text
 end
 
+local function valueRange(result, price)
+    local low, high = result.minQuantity, result.maxQuantity
+    local value = ns.Money(low * price)
+    if low ~= high then value = value .. " – " .. ns.Money(high * price) end
+    return value
+end
+
+local function addValueSummary(tooltip, results, prices, average, vendorPrice)
+    local mostLikely = 1
+    for i = 2, #results do
+        if results[i].chance > results[mostLikely].chance then mostLikely = i end
+    end
+    local price = prices[mostLikely]
+    if price then
+        local result = results[mostLikely]
+        local label = ("Most likely (%s%%):"):format(result.chance)
+        local chance = ns.ChanceToBeatVendor(results, prices, vendorPrice)
+        if chance then
+            local percent = ("%.1f"):format(chance):gsub("%.0$", "")
+            tooltip:AddLine(("%s%% chance to beat vendor price."):format(percent), 0.56, 0.78, 1)
+        end
+        tooltip:AddDoubleLine(label, valueRange(result, price), 0.56, 0.78, 1, 1, 1, 1)
+    end
+    if average then
+        tooltip:AddDoubleLine("Estimated avg. value", ns.Money(average), 0.56, 0.78, 1, 1, 1, 1)
+    end
+    if price or average then tooltip:AddLine(" ") end
+end
+
 local function enhance(tooltip, data, explicitRef)
     if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip
         and tooltip ~= ShoppingTooltip1 and tooltip ~= ShoppingTooltip2 then return end
@@ -103,7 +132,7 @@ local function enhance(tooltip, data, explicitRef)
     if type(ref) ~= "number" and type(ref) ~= "string" then return end
     local id = type(ref) == "number" and ref or tonumber(ref:match("item:(%d+)"))
     if not id then return end
-    local _, _, quality, level, _, _, _, _, _, _, _, classID = C_Item.GetItemInfo(ref)
+    local _, _, quality, level, _, _, _, _, _, _, vendorPrice, classID = C_Item.GetItemInfo(ref)
     if ns.IsSecret(quality) or ns.IsSecret(level) or ns.IsSecret(classID) then return end
     if not quality or not level or not classID then
         if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
@@ -128,10 +157,7 @@ local function enhance(tooltip, data, explicitRef)
         for i in ipairs(results) do
             tooltip:AddLine(labels[i], 0.85, 0.85, 0.85)
         end
-        if average then
-            tooltip:AddDoubleLine("Estimated avg. value", ns.Money(average), 0.56, 0.78, 1, 1, 1, 1)
-            tooltip:AddLine(" ")
-        end
+        addValueSummary(tooltip, results, prices, average, vendorPrice)
         return
     end
     local entries = {}
@@ -139,19 +165,12 @@ local function enhance(tooltip, data, explicitRef)
         local low, high = result.minQuantity, result.maxQuantity
         local amount = low == high and tostring(low) or (low .. "–" .. high)
         local right = amount .. " × " .. result.chance .. "%"
-        local value = ""
-        if prices[i] then
-            value = ns.Money(low * prices[i])
-            if low ~= high then value = value .. " – " .. ns.Money(high * prices[i]) end
-        end
+        local value = prices[i] and valueRange(result, prices[i]) or ""
         tooltip:AddDoubleLine(labels[i], right, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85)
         entries[i] = {line = tooltip:NumLines(), chance = "|cffd9d9d9" .. right .. "|r", price = value}
     end
     if next(prices) then alignColumns(tooltip, entries) end
-    if average then
-        tooltip:AddDoubleLine("Estimated avg. value", ns.Money(average), 0.56, 0.78, 1, 1, 1, 1)
-        tooltip:AddLine(" ")
-    end
+    addValueSummary(tooltip, results, prices, average, vendorPrice)
 end
 
 -- Shift toggles details on tooltips that are already open: rebuild them from

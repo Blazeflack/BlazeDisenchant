@@ -37,6 +37,24 @@ function ns.Values(results)
     return prices, complete and total or nil
 end
 
+function ns.ChanceToBeatVendor(results, prices, vendorPrice)
+    if ns.IsSecret(vendorPrice) or type(vendorPrice) ~= "number" or vendorPrice <= 0 then return nil end
+    local chance = 0
+    for i, result in ipairs(results) do
+        local price = prices[i]
+        if not price then return nil end
+        local winningQuantities = 0
+        for quantity = result.minQuantity, result.maxQuantity do
+            if quantity * price > vendorPrice then
+                winningQuantities = winningQuantities + 1
+            end
+        end
+        -- The drop table gives a range, so assume each quantity is equally likely.
+        chance = chance + result.chance * winningQuantities / (result.maxQuantity - result.minQuantity + 1)
+    end
+    return chance
+end
+
 function ns.Money(value)
     value = math.floor(value + 0.5)
     -- Blizzard's formatter respects colorblind mode; Text always uses letters below.

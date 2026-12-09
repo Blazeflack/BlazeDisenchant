@@ -42,7 +42,7 @@ local function registerSettings()
 
     dropdown("detailsMode", "Show material details",
         "Choose when to show quantities, chances and value ranges. "
-        .. "Without details, the tooltip lists materials and the estimated average value only.",
+        .. "The tooltip also shows a value summary when market prices are available.",
         {{"ALWAYS", "Always"}, {"NEVER", "Never"}, {"SHIFT", "While holding Shift"}})
 
     dropdown("moneyFormat", "Price display",
