@@ -1,23 +1,42 @@
-local _, ns = ...
+local addonName, ns = ...
 
 function ns.IsSecret(value)
     return issecretvalue and issecretvalue(value)
 end
 
-local function quote(itemID)
+local function noPrice()
+    return nil
+end
+
+local quote = noPrice
+
+-- Select once per UI load. Always read live prices and the current auction house.
+function ns.SelectPriceSource()
+    quote = noPrice
     local gw = Goldwright
-    if type(gw) ~= "table" or type(gw.ItemData) ~= "function" or type(gw.House) ~= "function" then
-        return nil
+    if gw then
+        if type(gw) == "table" and type(gw.ItemData) == "function" and type(gw.House) == "function" then
+            quote = function(itemID)
+                local house = gw.House()
+                local data = gw.ItemData(itemID)
+                local side = house and house.side
+                local entry = side and data and data[side]
+                return entry and entry.mv
+            end
+        end
+        return
     end
-    local house = gw.House()
-    local data = gw.ItemData(itemID)
-    local side = house and house.side
-    local entry = side and data and data[side]
-    return entry and entry.mv
+
+    local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    local getPrice = api and api.GetAuctionPriceByItemID
+    if type(getPrice) == "function" then
+        quote = function(itemID)
+            return getPrice(addonName, itemID)
+        end
+    end
 end
 
 function ns.Price(itemID)
-    -- Goldwright owns cache invalidation and market selection. Never write its data.
     local ok, value = pcall(quote, itemID)
     if not ok or ns.IsSecret(value) then return nil end
     if type(value) == "number" and value > 0 and value < math.huge then return value end

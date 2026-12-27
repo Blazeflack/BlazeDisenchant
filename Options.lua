@@ -54,7 +54,7 @@ local function registerSettings()
         local report = proxy("reportDisenchant", Settings.VarType.Boolean,
             "Disenchant chat report", ns.SetDisenchantReportingEnabled)
         Settings.CreateCheckbox(category, report,
-            "Print the materials you receive from Disenchant and their value when Goldwright prices are available.")
+            "Print the materials you receive from Disenchant and their value when Goldwright or Auctionator prices are available.")
     end
 
     Settings.RegisterAddOnCategory(category)
@@ -63,7 +63,13 @@ end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
-frame:SetScript("OnEvent", function(self, _, name)
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function(self, event, name)
+    if event == "PLAYER_LOGIN" then
+        self:UnregisterEvent(event)
+        ns.SelectPriceSource()
+        return
+    end
     if name ~= addonName then return end
     self:UnregisterEvent("ADDON_LOADED")
     if type(BlazeDisenchantDB) ~= "table" then BlazeDisenchantDB = {} end
