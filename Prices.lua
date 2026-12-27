@@ -13,6 +13,7 @@ local quote = noPrice
 -- Select once per UI load. Always read live prices and the current auction house.
 function ns.SelectPriceSource()
     quote = noPrice
+    ns.usesAuctionator = false
     local gw = Goldwright
     if gw then
         if type(gw) == "table" and type(gw.ItemData) == "function" and type(gw.House) == "function" then
@@ -30,6 +31,7 @@ function ns.SelectPriceSource()
     local api = Auctionator and Auctionator.API and Auctionator.API.v1
     local getPrice = api and api.GetAuctionPriceByItemID
     if type(getPrice) == "function" then
+        ns.usesAuctionator = true
         quote = function(itemID)
             return getPrice(addonName, itemID)
         end

@@ -1,6 +1,7 @@
 ## 0.4.0 - 2026-12-27
 
 - Tooltips and disenchant chat reports now use Auctionator prices when Goldwright is disabled or absent. If both addons are active, Goldwright remains the only price source.
+- The tooltip heading shows **Auctionator price** when using Auctionator and **Current market value** when using Goldwright.
 - BlazeDisenchant selects the price source at login or UI reload and reads fresh prices on each lookup. Without either addon, materials and drop chances remain available.
 
 ## 0.3.0 - 2026-12-09

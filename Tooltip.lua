@@ -149,7 +149,8 @@ local function enhance(tooltip, data, explicitRef)
     tooltip.blazeDisenchantAdded = true
     tooltip:AddLine(" ")
     tooltip.blazeDisenchantDetails = ns.ShowDetails()
-    tooltip:AddLine("|cff8fc7ffBlazeDisenchant|r · Current market value")
+    local priceLabel = ns.usesAuctionator and "Auctionator price" or "Current market value"
+    tooltip:AddLine("|cff8fc7ffBlazeDisenchant|r · " .. priceLabel)
     if unverified then
         tooltip:AddLine("|cffffbf69Unverified drops|r")
     end
